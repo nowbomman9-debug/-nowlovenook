@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>บอกรักแฟน 💖</title>
+  <style>
+    :root{
+      --bg:#fff6fa;
+      --card:#ffffff;
+      --text:#2b2b2b;
+      --accent:#ff4d8d;
+      --no:#7a7a7a;
+      --shadow: 0 10px 30px rgba(0,0,0,.12);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: ui-rounded, "Kanit", system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans Thai", sans-serif;
+      color:var(--text);
+      background: radial-gradient(1200px 800px at 80% -10%, #ffe3ef 0%, #fff 40%), var(--bg);
+      display:grid; place-items:center;
+    }
+    .card{
+      width:min(720px, 92vw);
+      background:var(--card);
+      border-radius:20px;
+      padding:28px 24px 32px;
+      box-shadow:var(--shadow);
+      text-align:center;
+      position:relative;
+      overflow:hidden;
+    }
+    h1{ margin:6px 0 10px; font-size:clamp(28px, 5vw, 40px); line-height:1.15; }
+    p.lead{ margin:0 0 20px; font-size:clamp(16px, 3.5vw, 18px); opacity:.8; }
+
+    .buttons{
+      margin-top:18px;
+      display:flex; gap:16px; justify-content:center; align-items:center; flex-wrap:wrap;
+      min-height:120px;
+      position:relative; /* ให้ปุ่มหนีวิ่งในกรอบนี้ */
+    }
+    button{
+      border:0; padding:14px 22px; border-radius:999px; font-weight:700; cursor:pointer;
+      transition:.18s transform ease,.18s box-shadow ease,.18s background-color ease,.18s color ease;
+      will-change: transform; user-select:none;
+    }
+    #loveBtn{
+      background:var(--accent); color:#fff;
+      box-shadow: 0 8px 20px rgba(255,77,141,.4);
+      transform: scale(var(--love-scale, 1));
+    }
+    #loveBtn:hover{ transform: scale(calc(var(--love-scale, 1) * 1.05)) rotate(-1deg); }
+    #loveBtn:active{ transform: scale(calc(var(--love-scale, 1) * 0.98)) }
+    #noBtn{
+      background:#f1f1f1; color:var(--no);
+      position:relative; /* จะสลับเป็น absolute ตอนเริ่มหนี */
+      z-index:2;
+    }
+    #noBtn:hover{
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px rgba(0,0,0,.08);
+    }
+
+    .hint{ margin-top:10px; font-size:14px; opacity:.6; }
+    .footer{ margin-top:22px; font-size:12px; opacity:.55 }
+
+    /* hearts */
+    .heart{ position:absolute; font-size:22px; pointer-events:none; animation: pop 800ms ease forwards; }
+    @keyframes pop{
+      0%{ transform: translate(-50%,-50%) scale(.6); opacity:0 }
+      40%{ opacity:1 }
+      100%{ transform: translate(-50%,-120%) scale(1.6); opacity:0 }
+    }
+
+    /* modal */
+    .modal{ position:fixed; inset:0; display:none; place-items:center; background:rgba(0,0,0,.35); padding:24px; }
+    .modal.open{ display:grid }
+    .modal-card{
+      background:#fff; border-radius:18px; padding:28px 22px; width:min(520px, 92vw); text-align:center;
+      box-shadow:var(--shadow); animation: drop .22s ease;
+    }
+    @keyframes drop{ from{ transform: translateY(-8px); opacity:.8 } to{ transform:none; opacity:1 } }
+    .big{ font-size: clamp(42px, 8vw, 64px); margin: 4px 0 10px }
+    .sub{ opacity:.8; margin:0 0 16px }
+    .again{ margin-top:6px; font-size:14px; opacity:.7 }
+  </style>
+</head>
+<body>
+  <main class="card" aria-live="polite">
+    <h1>ตอบหน่อยนะ… 💌</h1>
+    <p class="lead">คุณรักเรามั้ย? (ตอบดีๆ น้าา 😚)</p>
+
+    <div class="buttons" id="btnWrap">
+      <button id="loveBtn" aria-label="รักนะ">รักนะ 💖</button>
+      <button id="noBtn" aria-label="ไม่รัก">ไม่รัก 🙈</button>
+    </div>
+
+    <div class="hint">ตอนนี้ “ไม่รัก” หนีเมาส์ได้ด้วยนะ! ลองเอาเมาส์ไปใกล้ๆ สิ 🤭</div>
+    <div class="footer">ทำด้วยรัก • ใช้ได้ทั้งมือถือและคอม</div>
+  </main>
+
+  <!-- success modal -->
+  <section id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalDesc">
+    <div class="modal-card">
+      <div class="big" id="modalTitle">เย้! รักกันนะ 💞</div>
+      <p class="sub" id="modalDesc">ดีใจที่สุดในโลกเลยยย ขอบคุณที่กด “รักนะ” น้า 🫶</p>
+      <button id="againBtn">เล่นอีกครั้ง</button>
+      <div class="again">หรือปิดหน้าต่างนี้ได้เลย</div>
+    </div>
+  </section>
+
+  <script>
+    // ---------- state ----------
+    let loveScale = 1;
+    const maxScale = 3.2;      // ขยายสูงสุด
+    const growStep = 0.18;     // โตต่อหนึ่งคลิก "ไม่รัก"
+    let escapeMode = false;    // เริ่มหนีเมื่อโดนเข้าใกล้ครั้งแรก
+
+    // ---------- elements ----------
+    const loveBtn = document.getElementById('loveBtn');
+    const noBtn = document.getElementById('noBtn');
+    const wrap = document.getElementById('btnWrap');
+    const modal = document.getElementById('modal');
+    const againBtn = document.getElementById('againBtn');
+
+    // ---------- helpers ----------
+    function updateLoveScale(){
+      document.documentElement.style.setProperty('--love-scale', loveScale.toFixed(3));
+    }
+    updateLoveScale();
+
+    function popHeart(x, y, emoji = '💖'){
+      const h = document.createElement('div');
+      h.className = 'heart';
+      h.textContent = emoji;
+      h.style.left = x + 'px';
+      h.style.top = y + 'px';
+      document.body.appendChild(h);
+      setTimeout(()=>h.remove(), 800);
+    }
+
+    function burstHearts(cx, cy){
+      const emojis = ['💖','💗','💓','💞','💕','💘','💝'];
+      for(let i=0;i<20;i++){
+        setTimeout(()=>{
+          const ang = Math.random()*Math.PI*2;
+          const r = Math.random()*120;
+          popHeart(cx + Math.cos(ang)*r, cy + Math.sin(ang)*r, emojis[i%emojis.length]);
+        }, i*35);
+      }
+    }
+
+    // ---------- NO BUTTON ESCAPE ----------
+    // สลับให้ noBtn เป็น absolute ภายในกรอบ wrap
+    function ensureAbsolute(){
+      if(noBtn.style.position !== 'absolute'){
+        const r = noBtn.getBoundingClientRect();
+        const w = wrap.getBoundingClientRect();
+        noBtn.style.position = 'absolute';
+        noBtn.style.left = (r.left - w.left) + 'px';
+        noBtn.style.top  = (r.top  - w.top ) + 'px';
+      }
+    }
+
+    // ย้ายปุ่มไปตำแหน่งใหม่แบบสุ่ม (ไม่ชนขอบ)
+    function moveNoButton(avoidX, avoidY){
+      ensureAbsolute();
+      const wRect = wrap.getBoundingClientRect();
+      const bRect = noBtn.getBoundingClientRect();
+      const pad = 6; // กันชนกับขอบ
+
+      const maxX = wRect.width - bRect.width - pad;
+      const maxY = wRect.height - bRect.height - pad;
+
+      // ระยะที่ต้องหนีห่างจาก pointer
+      const minDist = Math.max(70, 110 * (1 - Math.min(loveScale / maxScale, 1)) + 40);
+
+      let attempts = 0, x, y;
+      do{
+        x = pad + Math.random() * (maxX - pad);
+        y = pad + Math.random() * (maxY - pad);
+        const px = avoidX - wRect.left;
+        const py = avoidY - wRect.top;
+        const dx = (x + bRect.width/2) - px;
+        const dy = (y + bRect.height/2) - py;
+        var farEnough = (dx*dx + dy*dy) >= (minDist*minDist);
+        attempts++;
+      } while(!farEnough && attempts < 40);
+
+      noBtn.style.left = x + 'px';
+      noBtn.style.top  = y + 'px';
+      noBtn.animate([{transform:'scale(1.02)'},{transform:'scale(1)'}], {duration:120, easing:'ease-out'});
+    }
+
+    // เริ่มหนีเมื่อเอาเมาส์เข้าใกล้/โฟกัส
+    function activateEscape(){
+      escapeMode = true;
+      ensureAbsolute();
+    }
+
+    // เมาส์เข้าใกล้ปุ่ม "ไม่รัก" → หนี
+    noBtn.addEventListener('mouseenter', (e)=>{
+      activateEscape();
+      moveNoButton(e.clientX, e.clientY);
+    });
+
+    // เมาส์เคลื่อนในกรอบ → ถ้าอยู่ใกล้ "ไม่รัก" มากเกินไป ให้หนีต่อ
+    wrap.addEventListener('mousemove', (e)=>{
+      if(!escapeMode) return;
+      const r = noBtn.getBoundingClientRect();
+      const cx = r.left + r.width/2;
+      const cy = r.top + r.height/2;
+      const dx = e.clientX - cx;
+      const dy = e.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      const trigger = 90; // ระยะทริกเกอร์
+      if(dist < trigger){
+        moveNoButton(e.clientX, e.clientY);
+      }
+    });
+
+    // มือถือ/แท็บเล็ต: แตะโดน/ใกล้ปุ่มก็หนี
+    noBtn.addEventListener('touchstart', (e)=>{
+      const t = e.touches[0];
+      activateEscape();
+      moveNoButton(t.clientX, t.clientY);
+    }, {passive:true});
+
+    // ให้ยัง “กดได้” ถ้าใช้คีย์บอร์ด (เข้าถึงได้)
+    noBtn.addEventListener('keydown', (e)=>{
+      if(e.key === 'Enter' || e.key === ' '){
+        noBtn.click();
+      }
+    });
+
+    // ---------- interactions เดิม ----------
+    // คลิก "ไม่รัก" → ปุ่ม "รักนะ" โตขึ้น
+    noBtn.addEventListener('click', ()=>{
+      loveScale = Math.min(maxScale, loveScale + growStep);
+      updateLoveScale();
+      // เขย่ากวนๆ
+      loveBtn.animate(
+        [
+          { transform: `scale(${loveScale}) translateX(0)` },
+          { transform: `scale(${loveScale}) translateX(6px)` },
+          { transform: `scale(${loveScale}) translateX(-6px)` },
+          { transform: `scale(${loveScale}) translateX(0)` }
+        ],
+        { duration: 220, easing: 'ease-out' }
+      );
+      // เข้าโหมดหนีทันทีหลังโดนคลิก
+      activateEscape();
+    });
+
+    // คลิก "รักนะ" → แสดงโมดัล + โปรยหัวใจ
+    loveBtn.addEventListener('click', ()=>{
+      const rect = loveBtn.getBoundingClientRect();
+      burstHearts(rect.left + rect.width/2, rect.top + rect.height/2);
+      setTimeout(()=>{ modal.classList.add('open'); }, 220);
+    });
+
+    // เล่นใหม่
+    againBtn.addEventListener('click', ()=>{
+      modal.classList.remove('open');
+      loveScale = 1; updateLoveScale();
+
+      // รีเซ็ตปุ่มไม่รักกลับมาที่เดิม
+      noBtn.style.position = 'relative';
+      noBtn.style.left = '';
+      noBtn.style.top = '';
+      escapeMode = false;
+    });
+
+    // ปิดโมดัลเมื่อคลิกพื้นหลัง
+    modal.addEventListener('click', (e)=>{ if(e.target === modal) modal.classList.remove('open'); });
+
+    // ปุ่ม Enter/Space สำหรับ "รักนะ"
+    loveBtn.addEventListener('keydown', (e)=>{ if(e.key === 'Enter' || e.key === ' ') loveBtn.click(); });
+  </script>
+</body>
+</html>
